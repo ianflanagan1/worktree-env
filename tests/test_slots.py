@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from worktree_env.slots import MAIN, host, lowest_free, path_for, slot_of
+from worktree_env.config import Invalid
+from worktree_env.slots import MAIN, Placement, given, host, lowest_free, path_for, slot_of
 
 PROJECTS = Path("/home/me/projects")
 MAIN_CHECKOUT = PROJECTS / "my-app"
@@ -46,3 +47,29 @@ def test_there_is_no_free_slot_when_every_one_is_in_use():
 def test_a_slots_host_is_the_slot_under_the_project_under_the_domain():
     assert host("wt3", "myapp", "dev.example.com") == "wt3.myapp.dev.example.com"
     assert host(MAIN, "myapp", "dev.example.com") == "main.myapp.dev.example.com"
+
+
+def test_no_slot_or_directory_given_is_no_placement():
+    assert given(None, None, 9) is None
+
+
+def test_a_slot_given_with_a_directory_name_is_placed_there():
+    assert given("wt3", "my-app-wt3", 9) == Placement("wt3", "my-app-wt3")
+    assert given(MAIN, "my-app", 9) == Placement(MAIN, "my-app")
+
+
+def test_a_slot_and_a_directory_name_must_be_given_together():
+    assert isinstance(given("wt3", None, 9), Invalid)
+    assert isinstance(given(None, "my-app-wt3", 9), Invalid)
+
+
+def test_a_slot_given_must_be_in_the_pool():
+    for slot in ("wt0", "wt10", "wt01", "wt", "slot-01", ""):
+        assert given(slot, "my-app-wt3", 9) == Invalid(
+            f"{slot} isn't a slot.", "Slots are main and wt1 to wt9."
+        ), slot
+
+
+def test_a_directory_name_given_must_be_a_name_not_a_path():
+    for directory in ("", ".", "..", "a/b", "/my-app-wt3", "my-app-wt3/"):
+        assert isinstance(given("wt3", directory, 9), Invalid), directory
