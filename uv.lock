@@ -318,6 +318,7 @@ source = { editable = "." }
 dependencies = [
     { name = "cli-kit" },
     { name = "git-default-branch" },
+    { name = "msgspec" },
     { name = "repo-settings" },
 ]
 
@@ -332,6 +333,7 @@ dev = [
 requires-dist = [
     { name = "cli-kit", git = "https://github.com/ianflanagan1/cli-kit?branch=main" },
     { name = "git-default-branch", git = "https://github.com/ianflanagan1/git-default-branch?branch=main" },
+    { name = "msgspec", specifier = ">=0.19" },
     { name = "repo-settings", git = "https://github.com/ianflanagan1/repo-settings?branch=main" },
 ]
 

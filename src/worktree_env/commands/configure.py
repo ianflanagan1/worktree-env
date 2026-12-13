@@ -56,7 +56,7 @@ def configure(ctx: Context, slot: str | None, directory: str | None) -> Done | N
     updated = envfile.apply(text, values)
     if updated == text:
         return NothingToDo(f"{ctx.project.env_file} is already set for {slot}.")
-    path.write_text(updated)
+    _ = path.write_text(updated)
     return Done(
         f"Set {ctx.project.env_file} for {slot}.",
         f"https://{slots.host(slot, ctx.project.name, ctx.machine.domain)}",
@@ -76,7 +76,7 @@ def _placement(ctx: Context, slot: str | None, directory: str | None) -> Placeme
         raise Precondition(
             f"{ctx.here} isn't in a slot.",
             f"Slots are the main checkout and its siblings {ctx.main.name}-wt1 to"
-            f" {ctx.main.name}-wt{ctx.project.slots}.",
+            + f" {ctx.main.name}-wt{ctx.project.slots}.",
             "Give a checkout elsewhere its slot with --slot and --dir.",
         )
     return Placement(own, ctx.here.name)

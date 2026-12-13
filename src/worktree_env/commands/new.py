@@ -55,16 +55,16 @@ def new(ctx: Context) -> Done:
         raise Precondition(
             "Can't tell which branch to start the worktree from.",
             "Set base in .config/ianf-worktree-env.toml, or the repository's default branch"
-            " with: git config default-branch.name <branch>",
+            + " with: git config default-branch.name <branch>",
         )
 
-    proc.output("git", "worktree", "add", "--detach", str(path), base)
+    _ = proc.output("git", "worktree", "add", "--detach", str(path), base)
     changed(f"Created {path}, detached at {base}.")
 
     values = settings.values(project, slot, ctx.machine.domain, path.name)
     env = path / project.env_file
     env.parent.mkdir(parents=True, exist_ok=True)
-    env.write_text(envfile.apply(main_env.read_text(), values))
+    _ = env.write_text(envfile.apply(main_env.read_text(), values))
     changed(f"Wrote {project.env_file} for {slot}.")
 
     if project.up:

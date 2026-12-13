@@ -65,6 +65,6 @@ def rm(ctx: Context, slot: str) -> Done | NothingToDo:
     if ctx.project.down:
         context.run_in(worktree.path, ctx.project.down)
         changed(f"Ran {' '.join(ctx.project.down)}.")
-    proc.output("git", "worktree", "remove", path)
+    _ = proc.output("git", "worktree", "remove", path)
     changed(f"Removed {path}.")
     return Done(f"Freed {slot}.")

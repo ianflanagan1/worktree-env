@@ -12,7 +12,7 @@ def apply(text: str, values: dict[str, str]) -> str:
         match = re.match(r"([A-Za-z_][A-Za-z0-9_]*)=", line)
         if match and match[1] in values:
             lines[i] = _assignment(match[1], values[match[1]])
-            missing.pop(match[1], None)
+            _ = missing.pop(match[1], None)
     if missing:
         lines += ["", "# Set by worktree-env", *(_assignment(k, v) for k, v in missing.items())]
     return "\n".join(lines) + "\n" if lines else ""

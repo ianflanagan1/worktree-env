@@ -2,8 +2,10 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import final
 
 
+@final
 @dataclass(frozen=True)
 class Worktree:
     path: Path
@@ -12,11 +14,11 @@ class Worktree:
 
 
 def parse(porcelain: str) -> list[Worktree]:
-    worktrees = []
+    worktrees: list[Worktree] = []
     for block in porcelain.strip().split("\n\n"):
-        fields = dict(
-            line.split(" ", 1) if " " in line else (line, "") for line in block.splitlines()
-        )
+        fields = {
+            key: value for key, _, value in (line.partition(" ") for line in block.splitlines())
+        }
         if "worktree" not in fields:
             continue
         branch = fields.get("branch")

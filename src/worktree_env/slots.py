@@ -12,6 +12,7 @@ slot and the directory name `worktree-env new` would have given it.
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import final
 
 from worktree_env.config import Invalid
 
@@ -34,6 +35,7 @@ def slot_of(path: Path, main: Path, slots: int) -> str | None:
     return numbered(int(match[1]))
 
 
+@final
 @dataclass(frozen=True)
 class Placement:
     """The slot a checkout is given, and the directory name its {dir} stands for."""

@@ -4,11 +4,12 @@ this machine's."""
 import os
 import subprocess
 import sys
-import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never
+from typing import assert_never, final
 
+import msgspec
 import repo_settings
 from cli_kit import proc
 from cli_kit.outcome import Failure, Precondition
@@ -23,6 +24,7 @@ from worktree_env.worktrees import Worktree, parse
 CONFIG = Path(os.environ.get("WORKTREE_ENV_CONFIG") or Path(sys.prefix).parent / "config.toml")
 
 
+@final
 @dataclass(frozen=True)
 class Context:
     main: Path  # the main checkout
@@ -84,12 +86,12 @@ def _machine() -> Machine:
     return read
 
 
-def _toml(path: Path, missing: str, *details: str) -> dict:
+def _toml(path: Path, missing: str, *details: str) -> Mapping[str, object]:
     try:
-        return tomllib.loads(path.read_text())
+        return msgspec.toml.decode(path.read_text(), type=dict[str, object])
     except FileNotFoundError:
         raise Precondition(missing, *details) from None
-    except tomllib.TOMLDecodeError as error:
+    except msgspec.DecodeError as error:
         raise Precondition(f"{path} isn't valid TOML.", str(error)) from None
 
 

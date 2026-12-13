@@ -3,7 +3,7 @@ name = "worktree-env"
 version = "0.1.0"
 description = "Gives each git worktree of a project its own HTTPS hostname and environment, from a fixed pool of slots, and creates and removes them."
 requires-python = ">=3.13"
-dependencies = ["cli-kit", "repo-settings", "git-default-branch"]
+dependencies = ["cli-kit", "repo-settings", "git-default-branch", "msgspec>=0.19"]
 
 [project.scripts]
 worktree-env = "worktree_env.__main__:main"

@@ -4,15 +4,21 @@ wrong."""
 
 import re
 import string
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
+from typing import final
+
+import msgspec
 
 FILE = ".config/ianf-worktree-env.toml"
 PLACEHOLDERS = ("slot", "host", "dir")
 LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
+_MOST_SLOTS = 99
 
 
+@final
 @dataclass(frozen=True)
 class Invalid:
     message: str
@@ -29,6 +35,7 @@ class Version(IntEnum):
     V1 = 1
 
 
+@final
 @dataclass(frozen=True)
 class Project:
     name: str  # the DNS label under the domain: <slot>.<name>.<domain>
@@ -40,12 +47,13 @@ class Project:
     down: tuple[str, ...]  # run before removing a worktree, to stop its stack and delete its data
 
 
+@final
 @dataclass(frozen=True)
 class Machine:
     domain: str  # dev names go under it, such as dev.example.com
 
 
-def project(table: dict) -> Project | Invalid:
+def project(table: Mapping[str, object]) -> Project | Invalid:
     """A project from the settings in version 1 of its file."""
     name = table.get("name")
     if not isinstance(name, str) or not re.fullmatch(LABEL, name):
@@ -54,8 +62,8 @@ def project(table: dict) -> Project | Invalid:
             "Lowercase letters, digits and inner hyphens, at most 63 characters.",
         )
     slots = table.get("slots", 9)
-    if type(slots) is not int or not 1 <= slots <= 99:
-        return Invalid("slots must be a whole number from 1 to 99.")
+    if type(slots) is not int or not 1 <= slots <= _MOST_SLOTS:
+        return Invalid(f"slots must be a whole number from 1 to {_MOST_SLOTS}.")
     base = table.get("base")
     if base is not None and (not isinstance(base, str) or not base):
         return Invalid("base must name a branch.")
@@ -63,8 +71,9 @@ def project(table: dict) -> Project | Invalid:
     if not isinstance(env_file, str) or not env_file:
         return Invalid("env-file must name the checkout's .env file.")
 
-    env = table.get("env", {})
-    if not isinstance(env, dict) or not all(isinstance(v, str) for v in env.values()):
+    try:
+        env = msgspec.convert(table.get("env", {}), type=dict[str, str])
+    except msgspec.ValidationError:
         return Invalid("env must be a table of strings.")
     for key, value in env.items():
         unknown = [
@@ -78,21 +87,30 @@ def project(table: dict) -> Project | Invalid:
                 "Use {slot}, {host} or {dir}.",
             )
 
-    commands = {}
-    for key in ("up", "down"):
-        command = table.get(key, ())
-        if command != () and (
-            not isinstance(command, list)
-            or not command
-            or not all(isinstance(part, str) for part in command)
-        ):
-            return Invalid(f"{key} must be a command as a list of strings.")
-        commands[key] = tuple(command)
+    up = _command("up", table.get("up"))
+    if isinstance(up, Invalid):
+        return up
+    down = _command("down", table.get("down"))
+    if isinstance(down, Invalid):
+        return down
 
-    return Project(name, slots, base, Path(env_file), dict(env), commands["up"], commands["down"])
+    return Project(name, slots, base, Path(env_file), env, up, down)
 
 
-def machine(config: dict) -> Machine | Invalid:
+def _command(key: str, setting: object) -> tuple[str, ...] | Invalid:
+    """The command a setting gives: none when it's left out, otherwise a non-empty list of
+    strings."""
+    if setting is None:
+        return ()
+    invalid = Invalid(f"{key} must be a command as a list of strings.")
+    try:
+        command = msgspec.convert(setting, type=tuple[str, ...])
+    except msgspec.ValidationError:
+        return invalid
+    return command or invalid
+
+
+def machine(config: Mapping[str, object]) -> Machine | Invalid:
     domain = config.get("domain")
     if not isinstance(domain, str) or not re.fullmatch(rf"{LABEL}(\.{LABEL})+", domain):
         return Invalid(
