@@ -1,9 +1,8 @@
-import json
 import re
-import tomllib
 from pathlib import Path
 
 import jsonschema
+import msgspec
 
 from worktree_env.config import Invalid, Machine, Project, machine, project
 
@@ -31,7 +30,13 @@ def test_a_project_is_read_from_its_settings():
 
 
 def test_a_project_may_leave_out_its_up_and_down_commands_and_set_its_slots_and_base():
-    table = {"name": "myapp", "env-file": ".env", "slots": 3, "base": "trunk", "env": {}}
+    table: dict[str, object] = {
+        "name": "myapp",
+        "env-file": ".env",
+        "slots": 3,
+        "base": "trunk",
+        "env": {},
+    }
     read = project(table)
     assert isinstance(read, Project)
     assert (read.slots, read.base, read.up, read.down) == (3, "trunk", (), ())
@@ -82,15 +87,15 @@ def test_the_readme_s_example_names_the_schema_and_meets_it():
     readme = (ROOT / "README.md").read_text()
     example = re.search(r"```toml\n(#:schema .*?)```", readme, re.DOTALL)
     assert example
-    schema = json.loads(SCHEMA.read_text())
+    schema = msgspec.json.decode(SCHEMA.read_text(), type=dict[str, object])
     assert example[1].splitlines()[0] == f"#:schema {schema['$id']}"
-    jsonschema.validate(tomllib.loads(example[1]), schema)
+    jsonschema.validate(msgspec.toml.decode(example[1], type=dict[str, object]), schema)
 
 
 def test_the_readme_s_example_is_a_project():
     readme = (ROOT / "README.md").read_text()
     example = re.search(r"```toml\n(#:schema .*?)```", readme, re.DOTALL)
     assert example
-    settings = tomllib.loads(example[1])
+    settings = msgspec.toml.decode(example[1], type=dict[str, object])
     del settings["version"]
     assert isinstance(project(settings), Project)

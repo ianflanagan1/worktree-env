@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from worktree_env.config import Project
 from worktree_env.settings import values
 
@@ -5,7 +7,7 @@ PROJECT = Project(
     name="myapp",
     slots=9,
     base="main",
-    env_file=__import__("pathlib").Path("app/.env"),
+    env_file=Path("app/.env"),
     env={
         "COMPOSE_PROJECT_NAME": "{dir}",
         "APP_URL": "https://{host}",
