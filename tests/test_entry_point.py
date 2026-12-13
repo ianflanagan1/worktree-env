@@ -47,18 +47,39 @@ def no_global_git_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 
+_GIT_HOOK_VARIABLES = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_PREFIX",
+    "GIT_EDITOR",
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_AUTHOR_DATE",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "GIT_COMMITTER_DATE",
+)
+
+
 @pytest.fixture(autouse=True)
 def machine_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = tmp_path / "config.toml"
     _ = config.write_text('domain = "dev.example.com"\n')
     monkeypatch.setenv("WORKTREE_ENV_CONFIG", str(config))
+    # A git hook runs with variables that point git at the repository being committed, and fix
+    # the commit's author and date. Inside the hook they would reach the tests' own repositories.
+    for name in _GIT_HOOK_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
 
 
 def git(repo: Path, *args: str) -> str:
     env = os.environ | {
-        "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com",
-        "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com",
-    }  # fmt: skip
+        "GIT_AUTHOR_NAME": "T",
+        "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "T",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+    }
     return subprocess.run(
         ["git", *args], cwd=repo, env=env, check=True, capture_output=True, text=True
     ).stdout
