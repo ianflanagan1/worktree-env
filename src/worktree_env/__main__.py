@@ -8,17 +8,16 @@ from cli_kit import cli
 from worktree_env.commands import configure, new, rm
 from worktree_env.commands import list as list_command
 
-COMMANDS = [list_command, new, rm, configure]
 
-
-def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+def main() -> int:
+    """Runs the command named on the command line, or list when none is, and returns its exit
+    status."""
     return cli.run(
         "worktree-env",
         "Gives each git worktree of a project its own slot: an HTTPS hostname, a .env file and a"
-        " stack.",
-        COMMANDS,
-        argv or ["list"],
+        + " stack.",
+        [list_command, new, rm, configure],
+        sys.argv[1:] or ["list"],
     )
 
 

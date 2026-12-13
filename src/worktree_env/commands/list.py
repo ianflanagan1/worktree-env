@@ -1,8 +1,7 @@
-"""worktree-env list
+"""`worktree-env list`: list the slots in use."""
 
-Lists the project's slots in use, with each one's URL, directory and what it has checked out,
-then any worktrees outside the pool.
-"""
+import argparse
+from typing import final
 
 from cli_kit import cli
 from cli_kit.outcome import NothingToDo
@@ -11,14 +10,25 @@ from worktree_env import context, slots
 from worktree_env.context import Context
 from worktree_env.worktrees import Worktree
 
+_DESCRIPTION = """\
+Lists the project's slots in use, with each one's URL, directory and what it has checked out,
+then any worktrees outside the pool.
+"""
+
+
+@final
+class _Arguments(argparse.Namespace):
+    """The command takes no arguments."""
+
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    _ = subparsers.add_command(
         "list",
-        help="list the slots in use",
-        description=__doc__.split("\n\n", 1)[1],
+        "list the slots in use",
+        _DESCRIPTION,
+        _Arguments,
+        lambda _: list_slots(context.load()),
     )
-    parser.set_defaults(run=lambda args: list_slots(context.load()))
 
 
 def list_slots(ctx: Context) -> NothingToDo:

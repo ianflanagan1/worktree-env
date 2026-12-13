@@ -1,5 +1,17 @@
-"""worktree-env configure
+"""`worktree-env configure`: set this checkout's .env for its slot."""
 
+import argparse
+from typing import final
+
+from cli_kit import cli
+from cli_kit.outcome import Done, NothingToDo, Precondition
+
+from worktree_env import context, envfile, settings, slots
+from worktree_env.config import Invalid
+from worktree_env.context import Context
+from worktree_env.slots import Placement
+
+_DESCRIPTION = """\
 Sets the variables in this checkout's .env file for its slot: its URL, its compose project and
 whatever else the project's .config/ianf-worktree-env.toml lists. Every other line is kept. Run it
 once in the main checkout; `worktree-env new` runs it for each new worktree.
@@ -10,28 +22,27 @@ agent worktree pool, is given its slot with --slot and, with --dir, the director
 `worktree-env configure --slot wt3 --dir my-app-wt3`. Give both or neither.
 """
 
-from cli_kit import cli
-from cli_kit.outcome import Done, NothingToDo, Precondition
 
-from worktree_env import context, envfile, settings, slots
-from worktree_env.config import Invalid
-from worktree_env.context import Context
-from worktree_env.slots import Placement
+@final
+class _Arguments(argparse.Namespace):
+    slot: str | None = None
+    directory: str | None = None
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "configure",
-        help="set this checkout's .env for its slot",
-        description=__doc__.split("\n\n", 1)[1],
+        "set this checkout's .env for its slot",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: configure(context.load(), args.slot, args.directory),
     )
-    parser.add_argument("--slot", help="the slot to set it for, such as wt3, wherever it is")
-    parser.add_argument(
+    _ = parser.add_argument("--slot", help="the slot to set it for, such as wt3, wherever it is")
+    _ = parser.add_argument(
         "--dir",
         dest="directory",
         help="the directory name {dir} stands for, such as my-app-wt3; given with --slot",
     )
-    parser.set_defaults(run=lambda args: configure(context.load(), args.slot, args.directory))
 
 
 def configure(ctx: Context, slot: str | None, directory: str | None) -> Done | NothingToDo:

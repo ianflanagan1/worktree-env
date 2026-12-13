@@ -1,11 +1,7 @@
-"""worktree-env new
+"""`worktree-env new`: create a worktree in the lowest free slot and start its stack."""
 
-Creates a worktree in the lowest free slot: beside the main checkout as <main>-wt<n>, detached at
-the tip of the project's base branch, or of the repository's default branch when it sets none.
-Its .env file starts as a copy of the main checkout's, so it has the same secrets, with the
-slot's own URL and compose project set. Then it runs the project's up command there, to start
-the stack.
-"""
+import argparse
+from typing import final
 
 from cli_kit import cli, proc
 from cli_kit.outcome import Done, Precondition, changed
@@ -14,14 +10,28 @@ from git_default_branch import default_branch
 from worktree_env import context, envfile, settings, slots
 from worktree_env.context import Context
 
+_DESCRIPTION = """\
+Creates a worktree in the lowest free slot: beside the main checkout as <main>-wt<n>, detached at
+the tip of the project's base branch, or of the repository's default branch when it sets none.
+Its .env file starts as a copy of the main checkout's, so it has the same secrets, with the
+slot's own URL and compose project set. Then it runs the project's up command there, to start
+the stack.
+"""
+
+
+@final
+class _Arguments(argparse.Namespace):
+    """The command takes no arguments."""
+
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    _ = subparsers.add_command(
         "new",
-        help="create a worktree in the lowest free slot and start its stack",
-        description=__doc__.split("\n\n", 1)[1],
+        "create a worktree in the lowest free slot and start its stack",
+        _DESCRIPTION,
+        _Arguments,
+        lambda _: new(context.load()),
     )
-    parser.set_defaults(run=lambda args: new(context.load()))
 
 
 def new(ctx: Context) -> Done:
