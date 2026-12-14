@@ -1,6 +1,8 @@
 """`worktree-env rm <slot>`: stop a worktree's stack, delete its data and remove it."""
 
 import argparse
+import subprocess
+from pathlib import Path
 from typing import final
 
 from cli_kit import cli, proc
@@ -13,9 +15,14 @@ from worktree_env.context import Context
 _DESCRIPTION = """\
 Removes the worktree in a slot, such as wt3, freeing the slot: runs the project's down command
 there, which stops its stack and deletes its data, then removes the worktree. It won't remove one
-with uncommitted changes or commits on no branch, which removing it would lose, and asks you to
-type the slot's name first.
+with uncommitted changes or commits on no branch, which removing it would lose. In a repository
+in the agent worktree pool, it won't remove one on a branch that agent slots are still working for,
+or when it can't tell whether any are, as removing it could strand their work. It asks you to type
+the slot's name first.
 """
+
+# A repository is in the agent worktree pool when its main checkout has this file at its root.
+_AGENT_POOL_SETTINGS = ".agent-worktrees.toml"
 
 
 @final
@@ -59,6 +66,8 @@ def rm(ctx: Context, slot: str) -> Done | NothingToDo:
             f"{slot} has commits on no branch, which removing it would lose.",
             *unreachable.splitlines(),
         )
+    if worktree.branch is not None and (ctx.main / _AGENT_POOL_SETTINGS).is_file():
+        _refuse_while_agent_slots_work_for(worktree.branch, worktree.path, slot)
     if ask(f"This stops {slot}'s stack and deletes its data. Type {slot} to remove it: ") != slot:
         raise Precondition("Not confirmed, so nothing was removed.")
 
@@ -68,3 +77,23 @@ def rm(ctx: Context, slot: str) -> Done | NothingToDo:
     _ = proc.output("git", "worktree", "remove", path)
     changed(f"Removed {path}.")
     return Done(f"Freed {slot}.")
+
+
+def _refuse_while_agent_slots_work_for(branch: str, directory: Path, slot: str) -> None:
+    """Raises Precondition while an agent slot is working for the branch, by the pool's own
+    account, or when the pool can't say. Every repository in the pool has devbox."""
+    command = ("devbox", "run", "--", "task", "agent:in-use", f"BRANCH={branch}")
+    result = subprocess.run(command, cwd=directory, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise Precondition(
+            f"Can't tell whether agent slots are working for {branch}, so {slot} wasn't removed.",
+            f"{' '.join(command)} failed:",
+            *result.stderr.strip().splitlines(),
+        )
+    if working := [line for line in result.stdout.splitlines() if line.strip()]:
+        raise Precondition(
+            f"Agent slots are still working for {branch}, which removing {slot} could strand.",
+            *working,
+            "Land or discard their work first: `task agent:land` from inside the slot, or"
+            + " `task agent:discard SLOT=slot-NN` from the main checkout.",
+        )

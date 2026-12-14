@@ -32,7 +32,7 @@ The main checkout is slot `main`; other worktrees take `wt1` to `wt9`. Slots are
 |---|---|
 | `worktree-env` or `worktree-env list` | Lists the slots in use, with each one's URL, directory and what it has checked out |
 | `worktree-env new` | Creates a worktree in the lowest free slot, beside the main checkout as `<main>-wt<n>` and detached at the tip of the base branch, or of the default branch (see [git-default-branch](../git-default-branch)). Copies the main checkout's `.env`, so it has the same secrets, sets the slot's variables in it, and runs the project's `up` command |
-| `worktree-env rm <slot>` | Runs the project's `down` command in that worktree, then removes it, freeing the slot. Refuses one with uncommitted changes or commits on no branch, and asks you to type the slot's name |
+| `worktree-env rm <slot>` | Runs the project's `down` command in that worktree, then removes it, freeing the slot. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the agent worktree pool, one on a branch that agent slots are still working for (by `task agent:in-use`), and asks you to type the slot's name |
 | `worktree-env configure [--slot <slot> --dir <name>]` | Sets this checkout's `.env` for its slot. Run it once in the main checkout. A checkout not laid out as `<main>-wt<n>` beside the main checkout, such as a slot of an agent worktree pool, is given its slot and the directory name `{dir}` stands for, which should be the one `worktree-env new` would give it: `worktree-env configure --slot wt3 --dir my-app-wt3` |
 
 ## Configuring a project

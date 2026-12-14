@@ -238,6 +238,104 @@ def test_a_worktree_with_commits_on_no_branch_is_not_removed(main: Path):
     assert result.stderr.startswith("⚠️ wt1 has commits on no branch, which removing it would lose.")
 
 
+def fake_devbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str) -> Path:
+    """Puts a devbox first on PATH that logs its directory and arguments, then runs script.
+    Returns the log."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "devbox.log"
+    devbox = bin_dir / "devbox"
+    _ = devbox.write_text(f'#!/bin/sh\necho "$(pwd -P) $*" >> {log}\n{script}\n')
+    devbox.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    return log
+
+
+def in_agent_pool(main: Path) -> None:
+    _ = (main / ".agent-worktrees.toml").write_text('land_verify = "check"\n')
+    _ = git(main, "add", ".agent-worktrees.toml")
+    _ = git(main, "commit", "--quiet", "--message", "Join the agent pool")
+
+
+def on_a_branch(main: Path) -> Path:
+    """Creates wt1 and checks out a branch, feature, in it."""
+    _ = launch("new", cwd=main)
+    wt1 = main.parent / "my-app-wt1"
+    _ = git(wt1, "switch", "--quiet", "--create", "feature")
+    return wt1
+
+
+def test_a_worktree_whose_branch_agent_slots_still_work_for_is_not_removed(
+    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    in_agent_pool(main)
+    wt1 = on_a_branch(main)
+    log = fake_devbox(
+        tmp_path,
+        monkeypatch,
+        "echo 'slot-01  held by a live session'; echo 'slot-03  2 commits not in feature'",
+    )
+    result = launch("rm", "wt1", cwd=main)
+    assert result.returncode == 1
+    assert result.stderr == (
+        "⚠️ Agent slots are still working for feature, which removing wt1 could strand.\n"
+        "slot-01  held by a live session\n"
+        "slot-03  2 commits not in feature\n"
+        "Land or discard their work first: `task agent:land` from inside the slot, or"
+        " `task agent:discard SLOT=slot-NN` from the main checkout.\n"
+    )
+    assert log.read_text() == f"{wt1.resolve()} run -- task agent:in-use BRANCH=feature\n"
+    assert wt1.is_dir()
+
+
+def test_a_worktree_is_not_removed_when_it_cannot_tell_which_agent_slots_work_for_it(
+    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    in_agent_pool(main)
+    wt1 = on_a_branch(main)
+    _ = fake_devbox(tmp_path, monkeypatch, "echo 'task: No tasks with name \"in-use\"' >&2; exit 1")
+    result = launch("rm", "wt1", cwd=main)
+    assert result.returncode == 1
+    assert result.stderr == (
+        "⚠️ Can't tell whether agent slots are working for feature, so wt1 wasn't removed.\n"
+        "devbox run -- task agent:in-use BRANCH=feature failed:\n"
+        'task: No tasks with name "in-use"\n'
+    )
+    assert wt1.is_dir()
+
+
+def test_a_worktree_no_agent_slot_works_for_goes_on_to_confirmation(
+    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    in_agent_pool(main)
+    wt1 = on_a_branch(main)
+    log = fake_devbox(tmp_path, monkeypatch, "exit 0")
+    result = launch("rm", "wt1", cwd=main)
+    assert result.stderr.startswith("⚠️ No terminal to confirm at.")
+    assert log.read_text() == f"{wt1.resolve()} run -- task agent:in-use BRANCH=feature\n"
+
+
+def test_a_detached_worktree_skips_the_agent_slot_check(
+    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    in_agent_pool(main)
+    _ = launch("new", cwd=main)
+    log = fake_devbox(tmp_path, monkeypatch, "exit 1")
+    result = launch("rm", "wt1", cwd=main)
+    assert result.stderr.startswith("⚠️ No terminal to confirm at.")
+    assert not log.exists()
+
+
+def test_a_repository_outside_the_agent_pool_skips_the_agent_slot_check(
+    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    _ = on_a_branch(main)
+    log = fake_devbox(tmp_path, monkeypatch, "exit 1")
+    result = launch("rm", "wt1", cwd=main)
+    assert result.stderr.startswith("⚠️ No terminal to confirm at.")
+    assert not log.exists()
+
+
 def test_the_main_checkout_cannot_be_removed(main: Path):
     result = launch("rm", "main", cwd=main)
     assert (result.returncode, result.stderr) == (1, "⚠️ The main checkout can't be removed.\n")
