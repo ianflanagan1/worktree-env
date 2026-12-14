@@ -345,31 +345,25 @@ def test_a_checkout_outside_the_pool_is_not_configured(main: Path):
     elsewhere = main.parent / "elsewhere"
     _ = git(main, "worktree", "add", "--quiet", "--detach", str(elsewhere))
     result = launch("configure", cwd=elsewhere)
-    assert result.returncode == 1
-    assert result.stderr.startswith(f"⚠️ {elsewhere.resolve()} isn't in a slot.")
-
-
-def test_a_checkout_given_its_slot_and_directory_is_set_as_new_would_set_that_slot(main: Path):
-    pooled = main.parent / "pool" / "slot-01"
-    _ = git(main, "worktree", "add", "--quiet", "--detach", str(pooled))
-    (pooled / "app").mkdir()
-    _ = (pooled / "app" / ".env").write_text((main / "app" / ".env").read_text())
-    result = launch("configure", "--slot", "wt1", "--dir", "my-app-wt1", cwd=pooled)
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.startswith("✅ Set app/.env for wt1.\nhttps://wt1.myapp.dev.example.com\n")
-    _ = launch("new", cwd=main)
-    assert (pooled / "app" / ".env").read_text() == (
-        main.parent / "my-app-wt1" / "app" / ".env"
-    ).read_text()
-
-
-def test_a_slot_given_outside_the_pool_is_refused(main: Path):
-    result = launch("configure", "--slot", "wt3", "--dir", "my-app-wt3", cwd=main)
     assert (result.returncode, result.stderr) == (
         1,
-        "⚠️ wt3 isn't a slot.\nSlots are main and wt1 to wt2.\n",
+        f"⚠️ {elsewhere.resolve()} isn't in a slot.\n"
+        + "Slots are the main checkout and its siblings my-app-wt1 to my-app-wt2.\n",
     )
-    assert "wt3" not in (main / "app" / ".env").read_text()
+
+
+def test_configure_sets_a_numbered_siblings_env_for_its_own_slot(main: Path):
+    wt2 = main.parent / "my-app-wt2"
+    _ = git(main, "worktree", "add", "--quiet", "--detach", str(wt2))
+    (wt2 / "app").mkdir()
+    _ = (wt2 / "app" / ".env").write_text("SECRET=abc\n")
+    result = launch("configure", cwd=wt2)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("✅ Set app/.env for wt2.\nhttps://wt2.myapp.dev.example.com\n")
+    assert (wt2 / "app" / ".env").read_text() == (
+        "SECRET=abc\n"
+        "\n# Set by worktree-env\nCOMPOSE_PROJECT_NAME=my-app-wt2\nAPP_URL=https://wt2.myapp.dev.example.com\n"
+    )
 
 
 def test_without_the_machine_config_it_says_how_to_create_it(main: Path, tmp_path: Path):

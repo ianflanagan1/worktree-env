@@ -4,17 +4,10 @@ The main checkout is slot `main`. Other worktrees are `wt1` to `wt<slots>`, each
 beside the main checkout named after it: `my-app` has `my-app-wt1`, `my-app-wt2` and so on. A
 slot's host is `<slot>.<project>.<domain>`, registered in advance wherever a service needs exact
 URLs, such as OAuth redirects.
-
-A checkout laid out some other way, such as a slot of an agent worktree pool, can be given its
-slot and the directory name `worktree-env new` would have given it.
 """
 
 import re
-from dataclasses import dataclass
 from pathlib import Path
-from typing import final
-
-from worktree_env.config import Invalid
 
 MAIN = "main"
 
@@ -33,34 +26,6 @@ def slot_of(path: Path, main: Path, slots: int) -> str | None:
     if match is None or int(match[1]) > slots:
         return None
     return numbered(int(match[1]))
-
-
-@final
-@dataclass(frozen=True)
-class Placement:
-    """The slot a checkout is given, and the directory name its {dir} stands for."""
-
-    slot: str
-    directory: str
-
-
-def given(slot: str | None, directory: str | None, slots: int) -> Placement | Invalid | None:
-    """The placement given on the command line, or None when neither part is given, so the
-    checkout's own path places it."""
-    if slot is None and directory is None:
-        return None
-    if slot is None or directory is None:
-        return Invalid(
-            "Give --slot and --dir together.",
-            "--dir is the directory name `worktree-env new` would give the slot: <main>-wt<n>.",
-        )
-    if slot != MAIN and slot not in {numbered(n) for n in range(1, slots + 1)}:
-        return Invalid(f"{slot} isn't a slot.", f"Slots are main and wt1 to wt{slots}.")
-    if directory in ("", ".", "..") or "/" in directory:
-        return Invalid(
-            f"--dir must be a directory's name, without a path: {directory!r} isn't one."
-        )
-    return Placement(slot, directory)
 
 
 def path_for(slot: str, main: Path) -> Path:
